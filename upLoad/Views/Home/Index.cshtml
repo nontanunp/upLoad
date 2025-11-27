@@ -1,0 +1,242 @@
+﻿@{
+    ViewData["Title"] = "Home Page";
+}
+
+<div class="text-center">
+    <h1 class="display-4">Welcome</h1>
+    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
+</div>
+
+<div class="container mt-4">
+    <h3>Google-Style Upload (Temp + Progress เมื่อเลือกไฟล์)</h3>
+
+    <!-- DropZone -->
+    <div id="dropArea"
+         class="border rounded-4 p-5 text-center bg-light position-relative hover-shadow"
+         style="cursor:pointer; border: 2px dashed #cbd5e1; transition:0.2s;">
+
+        <!-- Upload Icon -->
+        <div class="mb-3">
+            <svg xmlns="http://www.w3.org/2000/svg" width="60" height="60" fill="#4a90e2"
+                 class="bi bi-cloud-arrow-up-fill" viewBox="0 0 16 16">
+                <path d="M8 2a5.53 5.53 0 0 0-4.473 2.318A4.5 4.5 0 1 0 4.5 14H13a3 3 0 0 0 .176-5.995A5.53 5.53 0 0 0 8 2m-.5 4.5V9H5.707l2.646 2.646a.5.5 0 0 0 .707 0L11.707 9H9.5V6.5a.5.5 0 0 0-1 0" />
+            </svg>
+        </div>
+
+        <h4 class="text-secondary mb-1">ลากไฟล์มาวางที่นี่</h4>
+        <p class="text-muted mb-0">หรือคลิกเพื่อเลือกไฟล์จากเครื่องของคุณ</p>
+
+        <input type="file" id="fileInput" multiple hidden />
+    </div>
+
+    <style>
+        #dropArea:hover {
+            background-color: #eef2ff;
+            border-color: #7c3aed;
+        }
+
+        #dropArea.dragover {
+            background-color: #e0f2fe !important;
+            border-color: #0284c7 !important;
+            color: #0369a1 !important;
+        }
+    </style>
+    <style>
+        .file-card {
+            transition: all 0.2s ease;
+        }
+
+            .file-card:hover {
+                background: #f8f9fa;
+                transform: translateY(-2px);
+            }
+
+        .file-card {
+            border: 1px solid #e5e7eb;
+            border-radius: 12px;
+            transition: 0.2s;
+            background: #ffffff;
+        }
+
+            .file-card:hover {
+                box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+                transform: translateY(-2px);
+            }
+
+        .file-icon {
+            width: 40px;
+            height: 40px;
+            fill: #4a90e2;
+        }
+
+        .btn-delete-icon {
+            border: none;
+            background: transparent;
+        }
+
+            .btn-delete-icon:hover svg {
+                fill: #dc2626;
+                transform: scale(1.15);
+            }
+    </style>
+    
+
+    <!-- Progress when selecting file -->
+    <div class="progress mt-3" style="height: 20px; display:none;" id="progressContainer">
+        <div id="progressBar"
+             class="progress-bar progress-bar-striped progress-bar-animated"
+             style="width:0%">
+            0%
+        </div>
+    </div>
+
+    <hr />
+
+    <h4>ไฟล์ที่เลือก</h4>
+    <div id="fileList"></div>
+
+    <button id="btnUpload" class="btn btn-primary mt-3">อัปโหลดจริง</button>
+</div>
+
+<script>
+    let tempFiles = []; // จัดเก็บไฟล์แบบ temp
+    const dropArea = document.getElementById("dropArea");
+    const fileInput = document.getElementById("fileInput");
+    const fileList = document.getElementById("fileList");
+
+    const progressContainer = document.getElementById("progressContainer");
+    const progressBar = document.getElementById("progressBar");
+
+    // เปิดเลือกไฟล์
+    dropArea.addEventListener("click", () => fileInput.click());
+
+    // Drag events
+    dropArea.addEventListener("dragover", e => {
+        e.preventDefault();
+        dropArea.classList.add("bg-info", "text-white");
+    });
+    dropArea.addEventListener("dragleave", () => dropArea.classList.remove("bg-info", "text-white"));
+    dropArea.addEventListener("drop", e => {
+        e.preventDefault();
+        dropArea.classList.remove("bg-info", "text-white");
+        startProcessFiles(e.dataTransfer.files);
+    });
+
+    fileInput.addEventListener("change", () => {
+        startProcessFiles(fileInput.files);
+    });
+
+    function startProcessFiles(files) {
+        // เริ่ม progress bar
+        progressContainer.style.display = "block";
+        progressBar.style.width = "0%";
+        progressBar.innerText = "0%";
+
+        // จำลอง processing time
+        let total = files.length;
+        let loaded = 0;
+
+        [...files].forEach((file, index) => {
+            setTimeout(() => {
+
+                tempFiles.push({
+                    id: Date.now() + Math.random(),
+                    file: file,
+                    desc: ""
+                });
+
+                loaded++;
+                let percent = Math.round((loaded / total) * 100);
+                progressBar.style.width = percent + "%";
+                progressBar.innerText = percent + "%";
+
+                if (loaded === total) {
+                    setTimeout(() => {
+                        progressContainer.style.display = "none";
+                    }, 300);
+                }
+
+                renderFileList();
+
+            }, 200 * (index + 1)); // จำลอง delay
+        });
+    }
+
+    function renderFileList() {
+        fileList.innerHTML = "";
+
+        tempFiles.forEach(item => {
+            fileList.insertAdjacentHTML("beforeend", `
+                <div class="card p-3 mb-2" id="file_${item.id}">
+                    <div class="d-flex justify-content-between">
+                        <div style="flex:1;">
+                            <strong>${item.file.name}</strong>
+                            <small class="text-muted"> (${Math.round(item.file.size/1024)} KB)</small>
+                            <input type="text" class="form-control mt-2"
+                                   placeholder="รายละเอียดไฟล์..."
+                                   onchange="updateDesc(${item.id}, this.value)">
+                        </div>
+                        <div class="text-end">
+                            <button class="btn btn-sm btn-danger" onclick="removeTemp(${item.id})">
+                                ลบ
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `);
+        });
+    }
+   
+
+
+    function updateDesc(id, text) {
+        tempFiles = tempFiles.map(x => x.id === id ? { ...x, desc: text } : x);
+    }
+
+    function removeTemp(id) {
+        tempFiles = tempFiles.filter(x => x.id !== id);
+        renderFileList();
+    }
+
+    document.getElementById("btnUpload").addEventListener("click", () => {
+        if (tempFiles.length === 0) {
+            alert("ยังไม่มีไฟล์ที่เลือก");
+            return;
+        }
+
+        let formData = new FormData();
+
+        tempFiles.forEach((item, index) => {
+            formData.append("files", item.file);
+            formData.append(`descriptions[${index}]`, item.desc);
+        });
+
+    confirmUpload(tempFiles);
+    });
+
+        function confirmUpload(files) {
+
+        if (files.length === 0) {
+            alert("ยังไม่มีไฟล์ที่เลือก");
+            return;
+        }
+
+        // วน alert ทีละไฟล์ก่อนอัปโหลดจริง
+        let index = 0;
+
+        function showNextAlert() {
+            if (index < files.length) {
+                let f = files[index];
+                alert(`ไฟล์ที่ ${index + 1}:\nชื่อ: ${f.file.name}\nรายละเอียด: ${f.desc || "(ไม่มีรายละเอียด)"}`);
+                index++;
+                showNextAlert(); // เรียกตัวเองต่อ
+            } else {
+                // เมื่อ alert ครบทุกไฟล์แล้ว → เรียกอัปโหลดจริง
+                uploadFinalFiles(files);
+            }
+        }
+
+        showNextAlert();
+    }
+
+</script>
